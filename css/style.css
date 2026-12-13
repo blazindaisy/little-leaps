@@ -43,9 +43,16 @@ button.danger { background: #f6d9cf; border-color: #e3a893; }
 /* layout */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; padding: 18px; max-width: 1400px; margin: 0 auto; }
 .stage { position: relative; }
+/* fill the column, but never taller than the screen allows */
+.frame { --ar: 1.3333; position: relative; margin: 0 auto; width: min(100%, calc(var(--maxh) * var(--ar))); }
 #view {
-  width: 100%; height: auto; aspect-ratio: 4 / 3; display: block; border-radius: 22px;
+  width: 100%; height: auto; aspect-ratio: var(--ar); display: block; border-radius: 22px;
   box-shadow: var(--shadow); touch-action: none; background: #c8942c;
+}
+.stage { --maxh: calc(100vh - 110px); }
+.zoom {
+  position: absolute; right: 10px; top: 10px; padding: 5px 11px; font-size: 12px;
+  background: rgba(255,250,236,.92); box-shadow: var(--shadow);
 }
 .panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card { background: var(--cream); border-radius: var(--radius); box-shadow: 0 2px 8px rgba(80,50,10,.1); padding: 12px; }
@@ -170,6 +177,7 @@ details summary { font-size: 12px; font-weight: 800; color: var(--ochre-d); curs
 @media (max-width: 960px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 12px; }
   body { overflow-x: hidden; }
+  .stage { --maxh: 64vh; }
   #tab-body { max-height: none; }
   .topbar { gap: 8px 12px; padding: 8px 12px; }
   .brand { font-size: 18px; }

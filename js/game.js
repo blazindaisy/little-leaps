@@ -725,13 +725,45 @@ function floatText(text, color) {
 // ---------------- Rendering ----------------
 let canvas, g, backdrop, corkTex, dpr = 1;
 
+// ---------------- Camera / zoom ----------------
+const ZOOM_KEY = 'littleleaps-zoom';
+let zoomOn = (() => {
+  const v = localStorage.getItem(ZOOM_KEY);
+  return v == null ? window.innerWidth < 700 : v === '1';
+})();
+let view = { x: 0, y: 0, w: W, h: H };
+
+// the part of the scene to show: everything, or just the enclosure and its gear
+function targetView() {
+  const e = S && S.enclosure ? enc() : null;
+  if (!zoomOn || !e) return { x: 0, y: 0, w: W, h: H };
+  const b = e.box;
+  const x0 = Math.max(0, b.x - 45), x1 = Math.min(W, b.x + b.w + 45);
+  const y0 = Math.max(0, b.y - (has('heat') ? 85 : 50)), y1 = Math.min(H, TABLE_Y + 28);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function setZoom(on) {
+  zoomOn = on;
+  try { localStorage.setItem(ZOOM_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
+  updateView(); UI.renderZoomBtn();
+}
+
+function updateView() {
+  const v = targetView();
+  if (v.x === view.x && v.y === view.y && v.w === view.w && v.h === view.h && canvas.width) return;
+  view = v; resizeCanvas();
+}
+
 function resizeCanvas() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.width = Math.round(view.w * dpr); canvas.height = Math.round(view.h * dpr);
+  document.getElementById('frame').style.setProperty('--ar', view.w / view.h);
 }
 
 function render() {
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  updateView();
+  g.setTransform(dpr, 0, 0, dpr, -view.x * dpr, -view.y * dpr);
   g.drawImage(backdrop, 0, 0, W, H);
   const t = R.animT;
   const night = S.phase === 'care' && isNight();
@@ -824,7 +856,7 @@ function render() {
 // ---------------- Input (canvas) ----------------
 function toCanvas(ev) {
   const r = canvas.getBoundingClientRect();
-  return { x: ((ev.clientX - r.left) / r.width) * W, y: ((ev.clientY - r.top) / r.height) * H, inside: ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom };
+  return { x: view.x + ((ev.clientX - r.left) / r.width) * view.w, y: view.y + ((ev.clientY - r.top) / r.height) * view.h, inside: ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom };
 }
 function hitItem(pt) {
   for (let i = S.placed.length - 1; i >= 0; i--) {

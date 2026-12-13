@@ -44,6 +44,8 @@ const UI = {
     document.getElementById('btn-clean').onclick = actClean;
     document.getElementById('btn-movein').onclick = () => this.confirmMoveIn();
     document.getElementById('btn-menu').onclick = () => this.showMenu();
+    document.getElementById('btn-zoom').onclick = () => setZoom(!zoomOn);
+    this.renderZoomBtn();
     if (S.phase === 'build') this.tab = 'shop';
     this._dirty = true; this.tick();
   },
@@ -51,7 +53,7 @@ const UI = {
   tick() {
     if (!S) return;
     this.renderTop(); this.renderStats();
-    if (this._dirty) { this._dirty = false; this.renderTabs(); this.renderBody(); this.renderActions(); }
+    if (this._dirty) { this._dirty = false; this.renderTabs(); this.renderBody(); this.renderActions(); this.renderZoomBtn(); }
   },
 
   renderTop() {
@@ -102,6 +104,13 @@ const UI = {
       btn.disabled = !ready;
       btn.textContent = ready ? `Move ${S.name} in! 🕷️` : 'Needs an enclosure + substrate';
     }
+  },
+
+  renderZoomBtn() {
+    const b = document.getElementById('btn-zoom'); if (!b) return;
+    b.hidden = !(S && S.enclosure);
+    b.textContent = zoomOn ? '🔍 Full view' : '🔍 Zoom in';
+    b.setAttribute('aria-pressed', zoomOn ? 'true' : 'false');
   },
 
   renderTabs() {

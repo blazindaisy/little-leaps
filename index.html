@@ -27,8 +27,11 @@
 
 <main class="layout">
   <section class="stage">
-    <canvas id="view" width="800" height="600"></canvas>
-    <div id="toasts"></div>
+    <div class="frame" id="frame">
+      <canvas id="view" width="800" height="600"></canvas>
+      <button id="btn-zoom" class="zoom" title="Zoom" aria-pressed="false">🔍 Zoom in</button>
+      <div id="toasts"></div>
+    </div>
   </section>
 
   <aside class="panel">
