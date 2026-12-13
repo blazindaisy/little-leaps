@@ -134,6 +134,15 @@ details summary { font-size: 12px; font-weight: 800; color: var(--ochre-d); curs
 .journal li.warn { border-color: #e0a43a; }
 .journal li.tip { border-color: var(--blue); }
 .journal li.money { border-color: #f2c14e; }
+.journal li.report { border-color: var(--ochre); background: #fff8e6; }
+.journal li.report summary { font-size: 14px; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.journal li.report .pay { margin-left: auto; background: #f2c14e; color: #6b4a00; border-radius: 99px; padding: 1px 8px; font-size: 12px; }
+.journal li.report .paynote { margin: 6px 0; color: var(--ink-2); font-size: 12px; }
+.journal li.report .rstats { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 12px; }
+.journal li.report .rstats b { float: right; }
+.journal li.report h5 { margin: 8px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--ochre-d); }
+.journal li.report ul { margin: 0; padding-left: 18px; }
+.journal li.report ul li { background: none; padding: 1px 0; border: none; font-size: 12.5px; }
 
 /* toasts */
 #toasts { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: 90%; }

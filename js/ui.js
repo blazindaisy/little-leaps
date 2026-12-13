@@ -30,7 +30,7 @@ function toast(text, kind) {
 }
 
 const UI = {
-  tab: 'shop', shopTab: 'enclosure', _dirty: true,
+  tab: 'shop', shopTab: 'enclosure', _dirty: true, reportOpen: {},
   dirty() { this._dirty = true; },
   setTab(t) { this.tab = t; this._dirty = true; this.renderTabs(); this.renderBody(); },
 
@@ -115,6 +115,7 @@ const UI = {
     el.querySelectorAll('[data-use-sub]').forEach(b => b.onclick = () => useSubstrate(b.dataset.useSub));
     el.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => toggleEquip(b.dataset.toggle));
     el.querySelectorAll('[data-shoptab]').forEach(b => b.onclick = () => { this.shopTab = b.dataset.shoptab; this.renderBody(); });
+    el.querySelectorAll('[data-rday]').forEach(d => d.querySelector('summary').addEventListener('click', () => { this.reportOpen[d.dataset.rday] = !d.open; }));
     el.querySelectorAll('[data-drag]').forEach(c => c.addEventListener('pointerdown', ev => startStorageDrag(c.dataset.drag, ev)));
     el.querySelectorAll('[data-place]').forEach(b => b.onclick = ev => { ev.stopPropagation(); if (S.enclosure) { autoPlace(b.dataset.place); afterLayoutChange(); } });
     el.querySelectorAll('[data-place]').forEach(b => b.addEventListener('pointerdown', ev => ev.stopPropagation()));
@@ -194,7 +195,18 @@ const UI = {
 
   journalHTML() {
     if (!S.log.length) return '<p class="hint">Your care journal will fill up as you play.</p>';
-    return `<ul class="journal">${S.log.map(l => `<li class="${l.kind || ''}"><small>Day ${l.day}</small>${esc(l.text)}</li>`).join('')}</ul>`;
+    let first = true;
+    return `<ul class="journal">${S.log.map(l => {
+      if (l.kind === 'report' && l.report) {
+        const r = l.report, saved = this.reportOpen[l.day], open = saved == null ? first : saved; first = false;
+        return `<li class="report"><details data-rday="${l.day}" ${open ? 'open' : ''}><summary>📋 Day ${l.day} care report <span class="pay">+${r.pay}¢</span></summary>
+          <p class="paynote">Earned ${r.pay} credits (${esc(r.breakdown)})</p>
+          <div class="rstats">${r.stats.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}</div>
+          <h5>Today</h5><ul>${r.activity.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
+          <h5>Suggestions</h5><ul>${r.tips.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details></li>`;
+      }
+      return `<li class="${l.kind || ''}"><small>Day ${l.day}</small>${esc(l.text)}</li>`;
+    }).join('')}</ul>`;
   },
 
   farmHTML() {

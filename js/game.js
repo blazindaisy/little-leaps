@@ -19,7 +19,7 @@ function newState(name) {
       molt: null, moltTimer: 0, totalMeals: 0, molts: 0, exuvia: false },
     env: { humidity: 45, mold: 0, dirt: 0 },
     hammock: { built: false, progress: 0 },
-    bugsSaved: [], log: [], lifetime: 0, seen: {},
+    bugsSaved: [], log: [], lifetime: 0, seen: {}, today: freshToday(),
   };
 }
 function saveGame() {
@@ -250,6 +250,7 @@ function resolvePounce() {
     if (!S.seen.firstHunt) { S.seen.firstHunt = true; toast(`${S.name} caught his first meal! 🎉`); }
   } else {
     sp.mode = 'idle'; sp.timer = rnd(0.6, 1.4);
+    if (bug) S.today.misses++;
     if (bug && !bug.caught && Math.random() < 0.6) toast('Missed! He\'ll try again.', 'soft');
   }
   sp.bug = null;
@@ -258,7 +259,7 @@ function resolvePounce() {
 function finishMeal(type) {
   const s = S.spider; const f = FEEDERS[type];
   s.fullness = clamp(s.fullness + f.food * (1.15 - s.stage * 0.1), 0, 100);
-  s.mealsSinceMolt++; s.totalMeals++;
+  s.mealsSinceMolt++; s.totalMeals++; S.today.meals++;
   S.env.dirt = clamp(S.env.dirt + 14, 0, 100);
   s.sat = clamp(s.sat + 4, 0, 100);
   earn(1, null);
@@ -400,7 +401,7 @@ function updateBugs(dt, dtDays) {
         bug.x += bug.dir * 6 * dt; bug.flip = bug.dir < 0;
         if (bug.x < b.x + 20 || bug.x > b.x + b.w - 20) bug.dir *= -1;
         if (bug.age > 0.12 && S.substrate) {
-          bug.burrowed = true;
+          bug.burrowed = true; S.today.burrowed++;
           log('A mealworm burrowed into the substrate and escaped. A feeding ledge keeps them in view.', 'tip');
         }
       }
@@ -433,7 +434,7 @@ function simulate(dtDays) {
   const needs = (Math.min(100, s.fullness * 1.5) + Math.min(100, s.hydration * 1.5)) / 2;
   let stress = 0;
   const loose = R.bugs.filter(b => b.type === 'cricket').length;
-  if (isNight() && loose) stress += 15;
+  if (isNight() && loose) { stress += 15; S.today.nightCrickets = true; }
   if (e.dirt > 55) stress += 8;
   if (e.mold > 40) stress += 10;
   const target = clamp(hab * 0.55 + needs * 0.45 - stress, 0, 100);
@@ -481,12 +482,50 @@ function advanceMolt() {
   UI.dirty();
 }
 
+function freshToday() { return { meals: 0, mists: 0, cleans: 0, misses: 0, burrowed: 0, nightCrickets: false, disturbed: 0 }; }
+
+function addCareReport(day, pay) {
+  const s = S.spider, e = S.env, t = S.today || freshToday();
+  const hab = computeHabitat();
+  const stats = [
+    ['❤️ Health', Math.round(s.health)], ['😊 Happiness', Math.round(s.sat)],
+    ['🍽️ Fullness', Math.round(s.fullness)], ['💧 Hydration', Math.round(s.hydration)],
+    ['🌫️ Humidity', Math.round(e.humidity) + '%'], ['🌿 Habitat', hab.score + '/100'],
+  ];
+  const activity = [
+    `${t.meals} meal${t.meals === 1 ? '' : 's'} eaten` + (t.misses ? ` (${t.misses} missed pounce${t.misses === 1 ? '' : 's'})` : ''),
+    `Misted ${t.mists} time${t.mists === 1 ? '' : 's'}`,
+    `Cleaned ${t.cleans} time${t.cleans === 1 ? '' : 's'}`,
+  ];
+  if (t.burrowed) activity.push(`${t.burrowed} mealworm${t.burrowed === 1 ? '' : 's'} escaped into the substrate`);
+  const tips = [];
+  if (s.health < 40) tips.push('His health is low. Keep him fed and hydrated, keep the enclosure clean, and remove hazards like heat lamps or deep water dishes.');
+  if (t.nightCrickets) tips.push('Crickets were loose overnight, which stresses him. Use Clean to remove leftovers before bedtime.');
+  if (t.disturbed) tips.push('His hammock was torn down when the top lid opened. A front-opening enclosure keeps it intact.');
+  if (s.hydration < 40) tips.push('He\'s getting thirsty. Mist the enclosure.');
+  if (s.fullness < 30 && !s.molt) tips.push('He\'s hungry. Offer a cricket or mealworm.');
+  if (s.fullness > 92) tips.push('He\'s very full. Skip a feeding or two.');
+  if (e.humidity > 80) tips.push('Humidity is high. Ease up on misting to avoid mold.');
+  if (e.dirt > 40 || e.mold > 25) tips.push('The enclosure needs a spot-clean.');
+  const miss = hab.checks.find(c => !c.ok);
+  if (miss && tips.length < 3) tips.push(miss.tip);
+  if (!tips.length) tips.push(`${S.name} had a great day. Keep it up!`);
+  const happy = Math.round(s.sat / 10), healthy = Math.round(s.health / 25);
+  S.log.unshift({ day, kind: 'report', text: `Day ${day} care report`, report: {
+    pay, breakdown: `2 base + ${happy} happiness + ${healthy} health`, stats, activity, tips } });
+  if (S.log.length > 60) S.log.length = 60;
+  S.today = freshToday();
+  toast(`📋 Day ${day} care report: +${pay} credits. See the Journal!`, 'soft');
+  UI.dirty();
+}
+
 function newDay() {
   const s = S.spider;
   S.day++;
   s.daysSinceMolt++;
   const pay = Math.round(2 + s.sat / 10 + s.health / 25);
-  earn(pay, `Day ${S.day - 1} care report`);
+  earn(pay, null);
+  addCareReport(S.day - 1, pay);
   if (!s.molt && s.daysSinceMolt >= stageDef().moltAfterDays && s.mealsSinceMolt >= stageDef().mealsNeeded && s.health > 40) {
     s.molt = 'premolt'; s.moltTimer = 1;
     log(`${S.name} is in premolt: he's refusing food and sealing himself in his hammock. This is normal!`, 'warn');
@@ -508,7 +547,7 @@ function newDay() {
 // ---------------- Player actions ----------------
 function disturbIfTopOpening(action) {
   if (enc().shape === 'tank' && S.hammock.built) {
-    S.hammock.built = false; S.hammock.progress = 0;
+    S.hammock.built = false; S.hammock.progress = 0; S.today.disturbed++;
     S.spider.sat = clamp(S.spider.sat - 8, 0, 100);
     log(`Opening the top lid to ${action} tore down ${S.name}'s hammock. Front-opening enclosures avoid this.`, 'bad');
   }
@@ -521,6 +560,7 @@ function actMist() {
   const e = S.env, s = S.spider, b = enc().box;
   e.humidity = clamp(e.humidity + 20, 0, 100);
   const before = s.hydration;
+  S.today.mists++;
   s.hydration = clamp(s.hydration + 35, 0, 100);
   if (before < 45) earn(1, null);
   if (e.humidity > 85) log('It\'s getting very humid. Too much misting plus poor airflow leads to mold.', 'tip');
@@ -554,6 +594,7 @@ function actClean() {
   R.bugs = [];
   if (R.sp && R.sp.bug) { R.sp.bug = null; R.sp.mode = 'idle'; R.sp.timer = 2; }
   const wasDirty = e.dirt > 30 || e.mold > 20;
+  S.today.cleans++;
   e.dirt = 0; e.mold = Math.max(0, e.mold - 35);
   if (S.spider.exuvia) { S.spider.exuvia = false; log('You removed the shed exoskeleton (exuvia). Some keepers save them as keepsakes!', 'good'); }
   if (wasDirty) earn(1, null);
@@ -858,6 +899,8 @@ function frame(ts) {
 
 function startGame(state) {
   S = state;
+  if (!S.today) S.today = freshToday();
+  for (const l of S.log) if (!l.report) l.text = l.text.replace(/^\+(\d+) credits: Day \d+ care report$/, '+$1 credits (daily earnings)');
   if (S.enclosure) { rebuildPerches(); if (S.phase === 'care') resetSpider(); }
   for (const b of S.bugsSaved || []) spawnBug(b.type, { instant: true, onLedge: b.onLedge });
   for (const p of S.placed) R.uid = Math.max(R.uid, (p.uid || 0) + 1);
