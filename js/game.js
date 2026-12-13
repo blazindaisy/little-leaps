@@ -14,7 +14,7 @@ function newState(name) {
   return {
     v: 1, name, phase: 'build', money: START_BUDGET, day: 1, time: 8 / 24, speed: 1,
     owned: {}, off: {}, enclosure: null, substrate: null, placed: [],
-    feeders: { cricket: 0, mealworm: 0 },
+    feeders: { fruitfly: 0, cricket: 0, mealworm: 0 },
     spider: { stage: 0, health: 85, sat: 60, fullness: 55, hydration: 70, mealsSinceMolt: 0, daysSinceMolt: 0,
       molt: null, moltTimer: 0, totalMeals: 0, molts: 0, exuvia: false },
     env: { humidity: 45, mold: 0, dirt: 0 },
@@ -124,7 +124,6 @@ function computeHabitat() {
   add(has('led'), has('led') ? 10 : 4, has('led') ? 'Bright LED lighting' : 'Room light only', ITEMS.led.tip);
   if (has('panel')) add(true, 5, 'Cork background wall', ITEMS.panel.tip);
   if (has('springtails')) add(true, 5, 'Springtail cleanup crew', ITEMS.springtails.tip);
-  if (placedCount('dish')) add(false, -10, 'Deep water dish: drowning risk!', ITEMS.dish.tip);
   if (has('heat')) add(false, -12, 'Heat lamp: overheating risk!', ITEMS.heat.tip);
   const cap = { deli: 3, tank: 7, tall: 6, deluxe: 9 }[e.shape];
   if (S.placed.length > cap) add(false, -5, 'A bit cluttered', 'Leave open space so he can jump between perches.');
@@ -140,13 +139,13 @@ function rebuildPerches() {
   const s = spiderScale();
   const wallTop = b.y + 135 * s;
   for (const side of [0, 1]) {
-    const wx = side ? b.x + b.w - 40 * s : b.x + 40 * s;
+    const m = sideMargin();
+    const wx = side ? b.x + b.w - m : b.x + m;
     R.perches.push({ x: wx, y: (wallTop + fy) / 2, w: 1.2, kind: 'wall' });
     R.perches.push({ x: wx, y: wallTop, w: 2.2, kind: 'corner' });
   }
   for (const p of S.placed) {
     const d = ITEMS[p.id], pos = itemPos(p);
-    if (p.id === 'dish') continue;
     if (p.id === 'branch') {
       R.perches.push({ x: pos.x + 16 * pos.sc, y: pos.y - 290 * pos.sc, w: 3, kind: 'top' });
       R.perches.push({ x: pos.x + 50 * pos.sc, y: pos.y - 168 * pos.sc, w: 2, kind: 'mid' });
@@ -157,7 +156,7 @@ function rebuildPerches() {
     else if (p.id === 'moss') R.perches.push({ x: pos.x, y: pos.y - pos.h * 0.6, w: 0.8, kind: 'moss' });
   }
   // keep perches inside the box
-  for (const p of R.perches) { p.x = clamp(p.x, b.x + 30 * s, b.x + b.w - 30 * s); p.y = clamp(p.y, wallTop, fy); }
+  for (const p of R.perches) { p.x = clampX(p.x); p.y = clamp(p.y, wallTop, fy); }
   // hammock: highest anchor near the top, else top corner
   let best = null;
   for (const p of S.placed) {
@@ -165,14 +164,20 @@ function rebuildPerches() {
     const pos = itemPos(p); const top = pos.y - pos.h;
     if (top <= b.y + b.h * 0.42 && (!best || top < best.y)) best = { x: pos.x + (p.id === 'branch' ? 16 * pos.sc : 0), y: top + pos.h * 0.3 };
   }
-  if (!best && hasAnchor()) best = { x: b.x + 70 * s + 10, y: b.y + 100 * s };
-  if (!best) best = { x: b.x + 70 * s + 10, y: b.y + 100 * s, poor: true };
-  best.x = clamp(best.x, b.x + 60 * s, b.x + b.w - 60 * s);
+  if (!best && hasAnchor()) best = { x: b.x + sideMargin(), y: b.y + 100 * s };
+  if (!best) best = { x: b.x + sideMargin(), y: b.y + 100 * s, poor: true };
+  best.x = clampX(best.x);
   best.y = clamp(best.y, b.y + 135 * s, fy - 20);
   R.hammockSpot = best;
 }
 
 function spiderScale() { return stageDef().scale; }
+// keep his whole leg span inside the side walls
+function sideMargin() { return 182 * spiderScale() + 8; }
+function clampX(x) {
+  const b = enc().box, m = Math.min(sideMargin(), b.w / 2);
+  return clamp(x, b.x + m, b.x + b.w - m);
+}
 
 // ---------------- Spider runtime ----------------
 function resetSpider() {
@@ -192,6 +197,7 @@ function pickPerch() {
 }
 
 function moveTo(x, y, next) {
+  x = clampX(x);
   const sp = R.sp; const d = Math.hypot(x - sp.x, y - sp.y);
   sp.next = next || null; sp.tx = x; sp.ty = y;
   if (d < 6) { arrive(); return; }
@@ -209,6 +215,7 @@ function arrive() {
 }
 
 function startJump(x, y) {
+  x = clampX(x);
   const sp = R.sp; const d = Math.hypot(x - sp.x, y - sp.y);
   sp.mode = 'jump';
   sp.jump = { x0: sp.x, y0: sp.y, x1: x, y1: y, t: 0, dur: 0.3 + d / 1100, h: 20 + d * 0.22 };
@@ -223,7 +230,7 @@ function canHunt() {
 function nearestBug() {
   const sp = R.sp; let best = null, bd = 1e9;
   for (const b of R.bugs) {
-    if (b.caught || b.falling || b.burrowed) continue;
+    if (b.caught || b.falling || b.burrowed || !preyOK(b.type)) continue;
     const d = Math.hypot(b.x - sp.x, b.y - sp.y);
     if (d < bd) { bd = d; best = b; }
   }
@@ -235,8 +242,8 @@ function approachBug(bug) {
   const dir = sp.x < bug.x ? -1 : 1;
   const off = (70 + 60 * s);
   const b = enc().box;
-  let ax = clamp(bug.x + dir * off, b.x + 40 * s, b.x + b.w - 40 * s);
-  if (Math.abs(ax - bug.x) < 40) ax = clamp(bug.x - dir * off, b.x + 40 * s, b.x + b.w - 40 * s);
+  let ax = clampX(bug.x + dir * off);
+  if (Math.abs(ax - bug.x) < 40) ax = clampX(bug.x - dir * off);
   sp.bug = bug;
   moveTo(ax, bug.y, 'stalk');
 }
@@ -258,9 +265,10 @@ function resolvePounce() {
 
 function finishMeal(type) {
   const s = S.spider; const f = FEEDERS[type];
-  s.fullness = clamp(s.fullness + f.food * (1.15 - s.stage * 0.1), 0, 100);
+  const food = Array.isArray(f.food) ? f.food[s.stage] : f.food * (1.15 - s.stage * 0.1);
+  s.fullness = clamp(s.fullness + food, 0, 100);
   s.mealsSinceMolt++; s.totalMeals++; S.today.meals++;
-  S.env.dirt = clamp(S.env.dirt + 14, 0, 100);
+  S.env.dirt = clamp(S.env.dirt + (f.size === 0 ? 4 : 14), 0, 100);
   s.sat = clamp(s.sat + 4, 0, 100);
   earn(1, null);
   if (type === 'mealworm' && s.totalMeals % 4 === 0) log('Tip: mealworms are filling but fatty. Mix in crickets for a balanced diet.', 'tip');
@@ -293,7 +301,7 @@ function updateSpider(dt) {
     case 'idle': {
       sp.walk = Math.max(0, sp.walk - dt * 4); sp.crouch = Math.max(0, sp.crouch - dt * 3);
       sp.timer -= dt;
-      if (canHunt() && R.bugs.some(b => !b.caught && !b.falling && !b.burrowed)) {
+      if (canHunt() && nearestBug()) {
         if (sp.timer < 1.2) approachBug(nearestBug());
       } else if (sp.timer <= 0) {
         const pp = pickPerch(); if (pp) moveTo(pp.x, pp.y); else sp.timer = 3;
@@ -316,7 +324,7 @@ function updateSpider(dt) {
       const j = sp.jump; j.t += dt / j.dur; sp.crouch = 0; sp.walk = 0.3;
       const t = Math.min(1, j.t);
       sp.x = j.x0 + (j.x1 - j.x0) * t;
-      sp.y = j.y0 + (j.y1 - j.y0) * t - Math.sin(t * Math.PI) * j.h;
+      sp.y = Math.max(enc().box.y + 135 * sc, j.y0 + (j.y1 - j.y0) * t - Math.sin(t * Math.PI) * j.h);
       const dl = R.draglines[R.draglines.length - 1]; if (dl && dl.live) { dl.x1 = sp.x; dl.y1 = sp.y - 40 * sc; }
       if (j.t >= 1) { if (dl) dl.live = false; arrive(); }
       break;
@@ -356,7 +364,8 @@ function updateSpider(dt) {
 function spawnBug(type, opts = {}) {
   const b = enc().box;
   const ledge = type === 'mealworm' ? S.placed.find(p => p.id === 'ledge') : null;
-  const bug = { id: R.uid++, type, x: rnd(b.x + 40, b.x + b.w - 40), y: b.y + 20, vy: 0, falling: true,
+  const [x0, x1] = bugBounds();
+  const bug = { id: R.uid++, type, x: rnd(x0, x1), y: b.y + 20, vy: 0, falling: true,
     onLedge: false, t: Math.random() * 10, age: 0, hop: rnd(1, 4), dir: Math.random() < 0.5 ? -1 : 1, flip: false };
   if (ledge && opts.onLedge !== false) {
     const pos = itemPos(ledge); bug.x = pos.x + rnd(-20, 20) * pos.sc; bug.ledgeY = pos.y - 30 * pos.sc; bug.onLedge = true;
@@ -366,15 +375,32 @@ function spawnBug(type, opts = {}) {
   return bug;
 }
 
+// prey stays where the spider can reach it without leaving the view
+function bugBounds() {
+  const b = enc().box, m = Math.min(sideMargin(), b.w / 2 - 10);
+  return [b.x + m, b.x + b.w - m];
+}
+// spiderlings only take tiny prey
+function preyOK(type) { return S.spider.stage > 0 || FEEDERS[type].size === 0; }
+
 function cricketHop(bug, away) {
-  const b = enc().box;
+  const [x0, x1] = bugBounds();
   const dir = away ? (R.sp && R.sp.x < bug.x ? 1 : -1) : (Math.random() < 0.5 ? -1 : 1);
-  bug.hopping = { x0: bug.x, y0: bug.y, x1: clamp(bug.x + dir * rnd(50, 110), b.x + 20, b.x + b.w - 20), t: 0 };
+  bug.hopping = { x0: bug.x, y0: bug.y, x1: clamp(bug.x + dir * rnd(50, 110), x0, x1), t: 0 };
   bug.flip = dir < 0;
 }
 
+function flyTarget(bug) {
+  const b = enc().box, [x0, x1] = bugBounds();
+  bug.tx = rnd(x0, x1);
+  bug.ty = Math.random() < 0.4 ? floorY() - 2 : rnd(b.y + 135 * spiderScale(), floorY() - 2);
+  bug.pause = 0;
+}
+
 function updateBugs(dt, dtDays) {
-  const b = enc().box, fy = floorY() - 2;
+  const fy = floorY() - 2;
+  const [bx0, bx1] = bugBounds();
+  const b = { x: bx0 - 20, w: bx1 - bx0 + 40 };
   for (const bug of R.bugs) {
     bug.t += dt;
     if (bug.falling) {
@@ -384,7 +410,15 @@ function updateBugs(dt, dtDays) {
       continue;
     }
     bug.age += dtDays;
-    if (bug.type === 'cricket') {
+    if (bug.type === 'fruitfly') {
+      // flightless fruit flies scurry over every surface, pausing to groom
+      if (bug.tx == null) flyTarget(bug);
+      if (bug.pause > 0) { bug.pause -= dt; continue; }
+      const dx = bug.tx - bug.x, dy = bug.ty - bug.y, d = Math.hypot(dx, dy);
+      const spd = 32;
+      if (d < spd * dt + 1) { flyTarget(bug); bug.pause = rnd(0.4, 2.2); }
+      else { bug.x += (dx / d) * spd * dt; bug.y += (dy / d) * spd * dt; bug.flip = dx < 0; }
+    } else if (bug.type === 'cricket') {
       if (bug.hopping) {
         const h = bug.hopping; h.t += dt / 0.4;
         const t = Math.min(1, h.t);
@@ -435,6 +469,8 @@ function simulate(dtDays) {
   let stress = 0;
   const loose = R.bugs.filter(b => b.type === 'cricket').length;
   if (isNight() && loose) { stress += 15; S.today.nightCrickets = true; }
+  const bigPrey = s.stage === 0 && R.bugs.some(b => FEEDERS[b.type].size > 0);
+  if (bigPrey) { stress += 12; S.today.bigPrey = true; }
   if (e.dirt > 55) stress += 8;
   if (e.mold > 40) stress += 10;
   const target = clamp(hab * 0.55 + needs * 0.45 - stress, 0, 100);
@@ -499,7 +535,8 @@ function addCareReport(day, pay) {
   ];
   if (t.burrowed) activity.push(`${t.burrowed} mealworm${t.burrowed === 1 ? '' : 's'} escaped into the substrate`);
   const tips = [];
-  if (s.health < 40) tips.push('His health is low. Keep him fed and hydrated, keep the enclosure clean, and remove hazards like heat lamps or deep water dishes.');
+  if (s.health < 40) tips.push('His health is low. Keep him fed and hydrated, keep the enclosure clean, and remove hazards like a heat lamp.');
+  if (t.bigPrey) tips.push('Prey too big for a spiderling stressed him out. Stick to fruit flies until he molts into a juvenile.');
   if (t.nightCrickets) tips.push('Crickets were loose overnight, which stresses him. Use Clean to remove leftovers before bedtime.');
   if (t.disturbed) tips.push('His hammock was torn down when the top lid opened. A front-opening enclosure keeps it intact.');
   if (s.hydration < 40) tips.push('He\'s getting thirsty. Mist the enclosure.');
@@ -529,11 +566,6 @@ function newDay() {
   if (!s.molt && s.daysSinceMolt >= stageDef().moltAfterDays && s.mealsSinceMolt >= stageDef().mealsNeeded && s.health > 40) {
     s.molt = 'premolt'; s.moltTimer = 1;
     log(`${S.name} is in premolt: he's refusing food and sealing himself in his hammock. This is normal!`, 'warn');
-  }
-  if (placedCount('dish') && s.stage <= 1 && Math.random() < 0.3) {
-    s.health = clamp(s.health - 20, 5, 100);
-    log(`${S.name} slipped into the deep water dish! You fished him out just in time. (Health -20)`, 'bad');
-    toast('He fell in the water dish! 😟', 'bad');
   }
   if (s.fullness > 95) log(`${S.name} is very full. Skip a feeding or two.`, 'tip');
   for (const id of Object.keys(ITEMS)) {
@@ -573,12 +605,16 @@ function actMist() {
 
 function actFeed(type) {
   if (S.phase !== 'care') return;
-  if (S.feeders[type] <= 0) { toast(`No ${FEEDERS[type].name.toLowerCase()}s left. Buy more in the shop!`, 'bad'); return; }
+  if (!(S.feeders[type] > 0)) { toast(`No ${FEEDERS[type].plural} left. Buy more in the shop!`, 'bad'); return; }
   const s = S.spider;
   disturbIfTopOpening('add food');
-  S.feeders[type]--;
-  spawnBug(type);
-  if (s.molt === 'molting' && type === 'cricket') log('Careful! A live cricket near a molting spider is dangerous. Remove it with Clean.', 'bad');
+  const n = Math.min(FEEDERS[type].perFeed || 1, S.feeders[type]);
+  S.feeders[type] -= n;
+  for (let i = 0; i < n; i++) spawnBug(type);
+  if (!preyOK(type)) {
+    log(`That ${FEEDERS[type].name.toLowerCase()} is too big for a spiderling! Large prey can scare or even hurt him. Offer fruit flies, and remove it with Clean.`, 'bad');
+    toast(`Too big for a spiderling! Try fruit flies 🪰`, 'bad');
+  } else if (s.molt === 'molting' && type === 'cricket') log('Careful! A live cricket near a molting spider is dangerous. Remove it with Clean.', 'bad');
   else if (s.molt) log(`${S.name} won't eat while ${s.molt === 'postmolt' ? 'his new fangs harden' : 'in premolt'}. Use Clean to remove uneaten bugs.`, 'tip');
   else if (s.fullness >= 88) log(`${S.name} is full and ignores the food. Overfeeding isn't healthy. Remove leftovers with Clean.`, 'tip');
   else if (isNight()) log('Jumping spiders hunt by sight during the day. He\'ll ignore food at night.', 'tip');
@@ -675,7 +711,7 @@ function moveIn() {
   const hab = computeHabitat().score;
   log(`Habitat score: ${hab}/100. As he stays healthy and happy you'll earn credits every day.`);
   if (!has('mister')) log('You don\'t have a spray bottle yet. He needs misting to drink!', 'bad');
-  if (!S.feeders.cricket && !S.feeders.mealworm) log('You have no feeder insects. Buy crickets or mealworms in the Feeders shop.', 'bad');
+  if (!S.feeders.fruitfly) log('You have no fruit flies. Spiderlings need tiny prey, so pick up a culture in the Feeders shop.', 'bad');
   UI.closeModal(); UI.setTab('habitat'); UI.dirty(); saveGame();
 }
 
@@ -900,6 +936,14 @@ function frame(ts) {
 function startGame(state) {
   S = state;
   if (!S.today) S.today = freshToday();
+  if (S.feeders.fruitfly == null) S.feeders.fruitfly = 0;
+  // the water dish was retired: refund any owned ones
+  if (S.owned.dish) {
+    S.money += S.owned.dish * 3; delete S.owned.dish;
+    S.placed = S.placed.filter(p => p.id !== 'dish');
+    S.log.unshift({ day: S.day, text: 'The deep water dish was removed from the game, and you were refunded. He drinks mist droplets instead!', kind: 'tip' });
+  }
+  S.placed = S.placed.filter(p => ITEMS[p.id]);
   for (const l of S.log) if (!l.report) l.text = l.text.replace(/^\+(\d+) credits: Day \d+ care report$/, '+$1 credits (daily earnings)');
   if (S.enclosure) { rebuildPerches(); if (S.phase === 'care') resetSpider(); }
   for (const b of S.bugsSaved || []) spawnBug(b.type, { instant: true, onLedge: b.onLedge });

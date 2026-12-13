@@ -5,10 +5,10 @@ const DAY_SECONDS = 180;          // real seconds per in-game day at 1x speed
 const START_BUDGET = 60;
 
 const STAGES = [
-  { id: 'sling',    name: 'Spiderling', scale: 0.30, hungerRate: 24, moltAfterDays: 5,  mealsNeeded: 2 },
-  { id: 'juvenile', name: 'Juvenile',   scale: 0.38, hungerRate: 19, moltAfterDays: 7,  mealsNeeded: 3 },
-  { id: 'subadult', name: 'Sub-adult',  scale: 0.46, hungerRate: 15, moltAfterDays: 9,  mealsNeeded: 3 },
-  { id: 'adult',    name: 'Adult',      scale: 0.54, hungerRate: 12, moltAfterDays: Infinity, mealsNeeded: 0 },
+  { id: 'sling',    name: 'Spiderling', scale: 0.20, hungerRate: 24, moltAfterDays: 5,  mealsNeeded: 4 },
+  { id: 'juvenile', name: 'Juvenile',   scale: 0.28, hungerRate: 19, moltAfterDays: 7,  mealsNeeded: 3 },
+  { id: 'subadult', name: 'Sub-adult',  scale: 0.37, hungerRate: 15, moltAfterDays: 9,  mealsNeeded: 3 },
+  { id: 'adult',    name: 'Adult',      scale: 0.46, hungerRate: 12, moltAfterDays: Infinity, mealsNeeded: 0 },
 ];
 
 // kind: enclosure | substrate | decor | equipment | feeder | upgrade
@@ -23,7 +23,7 @@ const ITEMS = {
   },
   tank: {
     kind: 'enclosure', name: 'Wide Glass Tank', price: 22,
-    desc: 'A long, low tank with a mesh lid on top. Lots of floor space.',
+    desc: 'A long, low tank with a mesh lid on top. Lots of floor space, which feeder insects love.',
     tip: 'Jumping spiders live up high, not on the floor. A top-opening lid also wrecks the hammock they build in the top corners every time you open it.',
     box: { x: 110, y: 300, w: 580, h: 230 }, vent: 0.8, shape: 'tank',
   },
@@ -78,11 +78,6 @@ const ITEMS = {
     desc: 'Soft green sphagnum moss.',
     tip: 'Moss holds moisture and slightly raises humidity. Keep it damp, not soggy.',
   },
-  dish: {
-    kind: 'decor', name: 'Deep Water Dish', price: 3, ground: true, h: 26, w: 60, hazard: true,
-    desc: 'A small, deep bowl of water.',
-    tip: 'Jumping spiders drink droplets from misting. Deep dishes are a drowning risk, especially for small spiders!',
-  },
   ledge: {
     kind: 'decor', name: 'Magnetic Feeding Ledge', price: 12, ground: false, h: 30, w: 90, ledge: true,
     desc: 'A little shelf that sticks to the wall. Food placed here stays put.',
@@ -102,7 +97,7 @@ const ITEMS = {
   },
   heat: {
     kind: 'equipment', name: 'Heat Lamp', price: 12, hazard: true,
-    desc: 'A warm basking lamp.',
+    desc: 'A warm basking lamp. Handy later for keeping crickets warm.',
     tip: 'Not needed! Normal room temperature is fine for jumping spiders. Heat lamps can overheat and dry out small enclosures.',
   },
   panel: {
@@ -117,15 +112,20 @@ const ITEMS = {
   },
 
   // ---------- Feeders ----------
+  fruitflies: {
+    kind: 'feeder', name: 'Fruit Fly Culture (×30)', price: 3, gives: { fruitfly: 30 },
+    desc: 'Flightless fruit flies: tiny, harmless prey, perfect for spiderlings. Each feeding adds 3.',
+    tip: 'Spiderlings need prey no bigger than their body. Flightless fruit flies are the classic first food.',
+  },
   crickets: {
     kind: 'feeder', name: 'Crickets (×6)', price: 4, gives: { cricket: 6 },
-    desc: 'Lively, nutritious prey that gets his hunting instincts going.',
-    tip: 'Never leave uneaten crickets in overnight. They can bother or even bite a sleeping or molting spider.',
+    desc: 'Lively, nutritious prey for juveniles and adults.',
+    tip: 'Too big for spiderlings. Never leave uneaten crickets in overnight, since they can bother or even bite a sleeping or molting spider.',
   },
   mealworms: {
     kind: 'feeder', name: 'Mealworms (×10)', price: 3, gives: { mealworm: 10 },
-    desc: 'Easy to keep, filling, and a bit fatty.',
-    tip: 'Mealworms burrow into substrate if he ignores them. Feeding ledges help.',
+    desc: 'Easy to keep, filling, and a bit fatty. For juveniles and adults.',
+    tip: 'Too big for spiderlings. Mealworms burrow into substrate if he ignores them, and feeding ledges help.',
   },
 };
 
@@ -137,9 +137,11 @@ const SHOP_TABS = [
   { id: 'feeder', label: 'Feeders', kinds: ['feeder'] },
 ];
 
+// size 0 = tiny prey a spiderling can handle; food can be per-stage
 const FEEDERS = {
-  cricket: { name: 'Cricket', food: 34, color: '#7a5532' },
-  mealworm: { name: 'Mealworm', food: 42, color: '#d9a548' },
+  fruitfly: { name: 'Fruit fly', plural: 'fruit flies', size: 0, perFeed: 3, food: [15, 8, 5, 3] },
+  cricket: { name: 'Cricket', plural: 'crickets', size: 1, food: 34 },
+  mealworm: { name: 'Mealworm', plural: 'mealworms', size: 1, food: 42 },
 };
 
 const FUTURE_FEATURES = [
@@ -152,9 +154,9 @@ const FUTURE_FEATURES = [
 const CARE_GUIDE = [
   ['Enclosure', 'Jumping spiders live up high. Choose an enclosure that is taller than it is wide, with ventilation on top and a door on the front.'],
   ['Hammock', 'They sleep in a silk "hammock" spun in a high corner or between leaves. Give him anchor points near the top, and don\'t tear it down!'],
-  ['Water', 'Mist one side of the enclosure every day or two. He drinks the droplets. Skip deep water dishes, which can drown small spiders.'],
+  ['Water', 'Mist one side of the enclosure every day or two. He drinks the droplets, so no water dish is needed.'],
   ['Humidity', 'Aim for moderate humidity (about 40–70%). Constantly soggy enclosures with poor airflow grow mold.'],
-  ['Feeding', 'Slings eat every 2–3 days, adults every 3–5 days. Prey should be no bigger than his body. A plump abdomen means he is full, so don\'t overfeed.'],
+  ['Feeding', 'Prey should be no bigger than his body. Spiderlings eat flightless fruit flies; juveniles and adults can take small crickets and mealworms. A plump abdomen means he is full, so don\'t overfeed.'],
   ['Leftovers', 'Remove uneaten crickets. Spot-clean food leftovers (called "boluses"), which can grow mold.'],
   ['Molting', 'Before a molt he stops eating and seals himself in his hammock. Never feed during a molt, and don\'t disturb him. Wait a day after for his new fangs to harden.'],
   ['Light', 'Jumpers are visual hunters with amazing eyesight. Bright light (like an LED) keeps them active. Heat lamps aren\'t needed.'],

@@ -90,10 +90,10 @@ function drawSpider(g, x, y, s, o) {
   const walk = o.walk || 0, crouch = o.crouch || 0, phase = o.legPhase || 0;
   const t = o.time || 0;
   const lookX = o.lookX || 0, lookY = o.lookY || 0;
+  if (o.ghost) { drawGhostSpider(g, x, y, s); return; }
   const rand = mulberry32(1234);
   g.save();
   g.translate(x, y); g.scale(s, s);
-  if (o.ghost) { g.filter = 'grayscale(0.7) brightness(1.35) contrast(0.7) opacity(0.5)'; }
 
   if (o.shadow) {
     g.fillStyle = 'rgba(60,35,10,0.22)';
@@ -127,31 +127,40 @@ function drawSpider(g, x, y, s, o) {
     const { mx, my } = L;
     g.lineCap = 'round'; g.lineJoin = 'round';
     const path = () => { g.beginPath(); g.moveTo(L.ax, L.ay); g.lineTo(L.kx, L.ky); g.lineTo(mx, my); g.lineTo(L.tx, L.ty); };
-    g.strokeStyle = back ? '#a17647' : '#b18652'; g.lineWidth = 16; path(); g.stroke();
-    g.strokeStyle = back ? PAL.furMid : PAL.fur; g.lineWidth = 12;
+    // dark velvety legs
+    const lw = 14.5 - L.i * 1.3;   // front legs are the thickest
+    g.strokeStyle = back ? '#0e0d0d' : '#121010'; g.lineWidth = lw; path(); g.stroke();
+    g.strokeStyle = back ? '#26221f' : '#2e2926'; g.lineWidth = lw - 4;
     g.beginPath(); g.moveTo(L.ax, L.ay); g.lineTo(L.kx, L.ky); g.lineTo(mx, my); g.stroke();
-    g.lineWidth = 10; g.beginPath(); g.moveTo(mx, my); g.lineTo(L.tx, L.ty); g.stroke();
-    // soft highlight along the top
-    g.strokeStyle = 'rgba(255,248,225,0.5)'; g.lineWidth = 4;
+    g.lineWidth = lw - 6.5; g.beginPath(); g.moveTo(mx, my); g.lineTo(L.tx, L.ty); g.stroke();
+    // slim the lower leg toward the foot
+    g.strokeStyle = back ? '#0e0d0d' : '#121010'; g.lineWidth = lw - 4.5;
+    g.beginPath(); g.moveTo(L.tx + (mx - L.tx) * 0.35, L.ty + (my - L.ty) * 0.35); g.lineTo(L.tx, L.ty); g.stroke();
+    // soft sheen along the top
+    g.strokeStyle = 'rgba(150,140,135,0.35)'; g.lineWidth = 3.5;
     g.beginPath(); g.moveTo(L.ax, L.ay - 3); g.lineTo(L.kx, L.ky - 3); g.lineTo(mx + L.sd * 2, my - 2); g.stroke();
-    // subtle joint bands
-    g.strokeStyle = 'rgba(150,95,55,0.35)'; g.lineWidth = 3;
-    for (const [px, py, qx, qy] of [[L.kx, L.ky, mx, my], [mx, my, L.tx, L.ty]]) {
-      const dx = qx - px, dy = qy - py, d = Math.hypot(dx, dy) || 1, bx = px + dx / d * 7, by = py + dy / d * 7;
-      g.beginPath(); g.moveTo(bx - dy / d * 5, by + dx / d * 5); g.lineTo(bx + dy / d * 5, by - dx / d * 5); g.stroke();
-    }
-    // dark tips
-    const tx0 = L.tx + (mx - L.tx) * 0.2, ty0 = L.ty + (my - L.ty) * 0.2;
-    g.strokeStyle = PAL.tip; g.lineWidth = 8.5;
-    g.beginPath(); g.moveTo(tx0, ty0); g.lineTo(L.tx, L.ty); g.stroke();
-    // soft fur
-    g.lineWidth = 1.1;
-    const furC = ['#fbf0d6', '#c99c63', '#efd5a5'];
-    fuzzLine(g, L.ax, L.ay, L.kx, L.ky, 9, 5, lr, furC, 0.55);
-    fuzzLine(g, L.kx, L.ky, mx, my, 10, 6, lr, furC, 0.55);
-    fuzzLine(g, mx, my, L.tx, L.ty, 9, 5, lr, ['#fbf0d6', '#c99c63', '#3a2e28'], 0.55);
-    // a few long dark setae
-    g.strokeStyle = '#2b2220'; g.lineWidth = 1; g.globalAlpha = 0.6;
+    // white hair bands at the joints (regal markings)
+    const band = (px, py, qx, qy, at, wid) => {
+      const dx = qx - px, dy = qy - py, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      const bx = px + dx * at, by = py + dy * at;
+      for (let k = 0; k < 10; k++) {
+        const off = (lr() - 0.5) * wid, side = lr() < 0.5 ? -1 : 1, len = 3 + lr() * 5;
+        const sx = bx + ux * off - uy * side * 2, sy = by + uy * off + ux * side * 2;
+        g.strokeStyle = lr() < 0.75 ? '#efece5' : '#9d978f'; g.globalAlpha = 0.55 + lr() * 0.3; g.lineWidth = 1.1;
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - uy * side * len + ux * 3, sy + ux * side * len + uy * 3); g.stroke();
+      }
+      g.globalAlpha = 1;
+    };
+    band(L.kx, L.ky, mx, my, 0.15, 8);
+    band(mx, my, L.tx, L.ty, 0.18, 7);
+    // sparse dark-grey fuzz
+    g.lineWidth = 1;
+    const furC = ['#4a4441', '#1a1817', '#6b6460'];
+    fuzzLine(g, L.ax, L.ay, L.kx, L.ky, 9, 5, lr, furC, 0.7);
+    fuzzLine(g, L.kx, L.ky, mx, my, 10, 6, lr, furC, 0.7);
+    fuzzLine(g, mx, my, L.tx, L.ty, 9, 5, lr, furC, 0.7);
+    // a few long setae
+    g.strokeStyle = '#0d0c0c'; g.lineWidth = 1; g.globalAlpha = 0.7;
     for (let k = 0; k < 3; k++) {
       const tt = 0.2 + lr() * 0.7; const px = L.kx + (mx - L.kx) * tt, py = L.ky + (my - L.ky) * tt;
       g.beginPath(); g.moveTo(px, py); g.lineTo(px + L.sd * (5 + lr() * 7), py - 6 - lr() * 7); g.stroke();
@@ -162,21 +171,28 @@ function drawSpider(g, x, y, s, o) {
 
   // abdomen peeking behind (shows fullness)
   const full = o.fullness == null ? 0.6 : o.fullness;
-  g.fillStyle = '#c7a06b';
-  g.beginPath(); g.ellipse(0, bodyY - 30, 38 + full * 10, 26 + full * 8, 0, Math.PI, Math.PI * 2); g.fill();
+  // black abdomen with white spots
+  const aw = 38 + full * 10, ah = 26 + full * 8, ay0 = bodyY - 30;
+  g.fillStyle = '#1b1918';
+  g.beginPath(); g.ellipse(0, ay0, aw, ah, 0, Math.PI, Math.PI * 2); g.fill();
+  g.fillStyle = '#f2efe8';
+  for (const [sx, sy, r] of [[-20, -14, 5], [20, -14, 5], [-9, -22, 3.5], [9, -22, 3.5], [0, -6, 4]]) {
+    g.beginPath(); g.ellipse(sx * (aw / 44), ay0 + sy * (ah / 30), r, r * 0.8, 0, 0, Math.PI * 2); g.fill();
+  }
 
-  // cephalothorax
-  const bg = g.createRadialGradient(-14, bodyY - 22, 6, 0, bodyY, 62);
-  bg.addColorStop(0, '#fbecc9'); bg.addColorStop(0.55, '#e9cb94'); bg.addColorStop(1, '#bf9058');
+  // cephalothorax: velvety black
+  const bg = g.createRadialGradient(-16, bodyY - 24, 4, 0, bodyY, 62);
+  bg.addColorStop(0, '#57504c'); bg.addColorStop(0.5, '#2a2624'); bg.addColorStop(1, '#141212');
   g.fillStyle = bg;
   g.beginPath(); g.ellipse(0, bodyY, 56, 50, 0, 0, Math.PI * 2); g.fill();
-  // fuzzy rim
-  g.lineWidth = 1.6;
-  for (let k = 0; k < 110; k++) {
-    const a = (k / 110) * Math.PI * 2 + rand() * 0.05;
+  // fuzzy rim: mostly dark, white along the lower sides
+  g.lineWidth = 1.5;
+  for (let k = 0; k < 120; k++) {
+    const a = (k / 120) * Math.PI * 2 + rand() * 0.05;
     const px = Math.cos(a) * 54, py = bodyY + Math.sin(a) * 48;
     const l = 5 + rand() * 7;
-    g.strokeStyle = rand() < 0.6 ? '#f8e6bf' : '#b88a52';
+    const sideLow = Math.sin(a) > 0.1 && Math.abs(Math.cos(a)) > 0.45;
+    g.strokeStyle = sideLow ? (rand() < 0.75 ? '#f3f0e9' : '#9c958f') : (rand() < 0.7 ? '#3d3835' : '#0f0e0e');
     g.globalAlpha = 0.85;
     g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); g.stroke();
   }
@@ -184,12 +200,12 @@ function drawSpider(g, x, y, s, o) {
   for (let k = 0; k < 70; k++) {
     const a = rand() * Math.PI * 2, rr = rand() * 44;
     const px = Math.cos(a) * rr, py = bodyY + Math.sin(a) * rr * 0.9;
-    g.strokeStyle = rand() < 0.5 ? '#fff3d6' : '#d2a86c'; g.globalAlpha = 0.35;
+    g.strokeStyle = rand() < 0.5 ? '#6a625d' : '#0f0e0e'; g.globalAlpha = 0.35;
     g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * 6, py + Math.sin(a) * 6); g.stroke();
   }
   g.globalAlpha = 1;
   // top setae ("eyelashes")
-  g.strokeStyle = '#231b18'; g.lineWidth = 1.5;
+  g.strokeStyle = '#0c0b0b'; g.lineWidth = 1.5;
   for (let k = 0; k < 18; k++) {
     const px = -40 + k * (80 / 17) + (rand() - 0.5) * 3;
     const baseY = bodyY - Math.sqrt(Math.max(0, 1 - (px / 56) ** 2)) * 48 + 4;
@@ -198,22 +214,35 @@ function drawSpider(g, x, y, s, o) {
     g.beginPath(); g.moveTo(px, baseY);
     g.quadraticCurveTo(px + lean * 0.3, baseY - len * 0.6, px + lean, baseY - len); g.stroke();
   }
+  // white "eyebrow" fringe above the main eyes
+  g.lineWidth = 1.3;
+  for (let k = 0; k < 34; k++) {
+    const px = -38 + rand() * 76, baseY = bodyY - 30 - Math.abs(px) * 0.12 + rand() * 4;
+    g.strokeStyle = rand() < 0.8 ? '#f6f3ec' : '#a9a29b'; g.globalAlpha = 0.8;
+    g.beginPath(); g.moveTo(px, baseY); g.lineTo(px + px * 0.08 + (rand() - 0.5) * 3, baseY - 5 - rand() * 6); g.stroke();
+  }
+  g.globalAlpha = 1;
 
-  // chelicerae
+  // chelicerae: iridescent black
   const cy = bodyY + 34;
   for (const sd of [-1, 1]) {
     const cg = g.createRadialGradient(sd * 12, cy - 6, 2, sd * 13, cy, 22);
-    cg.addColorStop(0, '#3a3230'); cg.addColorStop(1, PAL.chel);
+    cg.addColorStop(0, '#2c3a3a'); cg.addColorStop(1, '#0d0c0c');
     g.fillStyle = cg;
     g.beginPath(); g.ellipse(sd * 13, cy, 16, 21, sd * 0.12, 0, Math.PI * 2); g.fill();
+    // teal/violet sheen
+    const sh = g.createLinearGradient(sd * 6, cy - 14, sd * 20, cy + 10);
+    sh.addColorStop(0, 'rgba(90,200,180,0.55)'); sh.addColorStop(0.5, 'rgba(120,110,210,0.35)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sh;
+    g.beginPath(); g.ellipse(sd * 11, cy - 4, 7, 13, sd * 0.15, 0, Math.PI * 2); g.fill();
   }
-  // white beard hairs
+  // white clypeus hairs (mustache under the eyes)
   g.lineWidth = 1.3;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 36; k++) {
     const sd = rand() < 0.5 ? -1 : 1;
-    const px = sd * (4 + rand() * 18), py = cy - 18 + rand() * 24;
-    g.strokeStyle = rand() < 0.6 ? '#e9e3d8' : '#6d6560'; g.globalAlpha = 0.5;
-    g.beginPath(); g.moveTo(px, py); g.lineTo(px + sd * (2 + rand() * 4), py + 7 + rand() * 7); g.stroke();
+    const px = sd * (2 + rand() * 26), py = cy - 22 + rand() * 6;
+    g.strokeStyle = rand() < 0.8 ? '#f4f1ea' : '#8f8984'; g.globalAlpha = 0.75;
+    g.beginPath(); g.moveTo(px, py); g.lineTo(px + sd * (1 + rand() * 3), py + 6 + rand() * 6); g.stroke();
   }
   g.globalAlpha = 1;
 
@@ -252,15 +281,40 @@ function drawSpider(g, x, y, s, o) {
     const px1 = sd * 31 + wig * 0.4, py1 = cy + 8;
     const px2 = sd * 25 + wig, py2 = cy + 24;
     g.lineCap = 'round';
-    g.strokeStyle = '#b48650'; g.lineWidth = 11;
+    g.strokeStyle = '#0e0d0d'; g.lineWidth = 11;
     g.beginPath(); g.moveTo(px0, py0); g.lineTo(px1, py1); g.lineTo(px2, py2); g.stroke();
-    g.strokeStyle = PAL.furLight; g.lineWidth = 8;
-    g.beginPath(); g.moveTo(px0, py0); g.lineTo(px1, py1); g.lineTo(px2, py2); g.stroke();
+    g.strokeStyle = '#2b2725'; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(px0, py0); g.lineTo(px1, py1); g.stroke();
+    // fluffy white palp tips
+    g.strokeStyle = '#f1eee7'; g.lineWidth = 9;
+    g.beginPath(); g.moveTo(px1 + (px2 - px1) * 0.25, py1 + (py2 - py1) * 0.25); g.lineTo(px2, py2); g.stroke();
     const pr = mulberry32(77 + sd);
     g.lineWidth = 1;
-    fuzzLine(g, px1, py1, px2, py2, 10, 5, pr, ['#ffffff', '#e6caa0', '#cfa774'], 0.6);
-    fuzzLine(g, px0, py0, px1, py1, 6, 4, pr, ['#ffffff', '#e6caa0'], 0.6);
+    fuzzLine(g, px1, py1, px2, py2, 14, 5, pr, ['#ffffff', '#e8e4dc', '#bcb6ae'], 0.8);
+    fuzzLine(g, px0, py0, px1, py1, 6, 4, pr, ['#4a4441', '#1a1817'], 0.7);
   }
+  g.restore();
+}
+
+// Shed exoskeleton: rendered once per size into a pale, translucent image
+const ghostCache = {};
+function drawGhostSpider(g, x, y, s) {
+  const key = s.toFixed(3);
+  let img = ghostCache[key];
+  if (!img) {
+    const w = Math.ceil(400 * s), h = Math.ceil(200 * s);
+    const a = document.createElement('canvas'); a.width = w; a.height = h;
+    drawSpider(a.getContext('2d'), w / 2, h - 10 * s, s, { time: 0, crouch: 1, fullness: 0 });
+    img = document.createElement('canvas'); img.width = w; img.height = h;
+    const ig = img.getContext('2d');
+    ig.drawImage(a, 0, 0);
+    // turn every pixel a pale grey-cream while keeping its shape
+    ig.globalCompositeOperation = 'source-atop';
+    ig.fillStyle = 'rgba(228,222,208,0.82)'; ig.fillRect(0, 0, w, h);
+    ghostCache[key] = img;
+  }
+  g.save(); g.globalAlpha = 0.6;
+  g.drawImage(img, x - img.width / 2, y - img.height + 10 * s);
   g.restore();
 }
 
@@ -270,7 +324,22 @@ function drawBug(g, b, s = 1) {
   g.translate(b.x, b.y); g.scale(s * (b.flip ? -1 : 1), s);
   g.rotate(b.angle || 0);
   const t = b.t || 0;
-  if (b.type === 'cricket') {
+  if (b.type === 'fruitfly') {
+    // tiny flightless fruit fly: tan body, banded abdomen, red eyes, stubby wings
+    g.strokeStyle = '#3b2a1c'; g.lineWidth = 0.7; g.lineCap = 'round';
+    for (let k = -1; k <= 1; k++) {
+      const wig = Math.sin(t * 18 + k) * 0.8;
+      g.beginPath(); g.moveTo(k * 1.6, 0.5); g.lineTo(k * 2.6 - 1, 3 + wig); g.stroke();
+    }
+    g.fillStyle = 'rgba(235,240,245,0.65)';
+    g.beginPath(); g.ellipse(-2.5, -2.2, 2.6, 1.1, -0.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#b98a4e';
+    g.beginPath(); g.ellipse(-1.8, 0, 3.2, 2, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(60,35,15,0.7)'; g.lineWidth = 0.6;
+    for (const xx of [-3.4, -2.2, -1]) { g.beginPath(); g.moveTo(xx, -1.6); g.lineTo(xx, 1.6); g.stroke(); }
+    g.fillStyle = '#a8763e'; g.beginPath(); g.arc(1.6, -0.3, 1.7, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#c42a1c'; g.beginPath(); g.arc(2.6, -0.6, 1.05, 0, Math.PI * 2); g.fill();
+  } else if (b.type === 'cricket') {
     g.strokeStyle = '#4a3220'; g.lineWidth = 1; g.lineCap = 'round';
     // antennae
     g.beginPath(); g.moveTo(8, -3); g.quadraticCurveTo(18, -14, 26, -10 + Math.sin(t * 6) * 2); g.stroke();

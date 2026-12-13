@@ -64,8 +64,8 @@ button.danger { background: #f6d9cf; border-color: #e3a893; }
 .bar u { position: absolute; left: 40%; width: 30%; top: 0; bottom: 0; border-left: 2px dashed rgba(60,40,20,.35); border-right: 2px dashed rgba(60,40,20,.35); }
 
 /* actions */
-.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.actions button { padding: 10px 4px; font-size: 14px; background: #fff8ea; box-shadow: 0 3px 0 #e3cfa5; }
+.actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.actions button { padding: 10px 2px; font-size: 13px; background: #fff8ea; box-shadow: 0 3px 0 #e3cfa5; }
 .actions button small { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--ochre); color: #fff; font-size: 11px; }
 .actions button.dim { opacity: .55; }
 .actions button.big { grid-column: 1 / -1; font-size: 18px; padding: 14px; background: var(--green); color: #fff; border-color: #4b7530; box-shadow: 0 4px 0 #3f6428; }

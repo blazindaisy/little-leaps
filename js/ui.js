@@ -3,7 +3,7 @@
 
 const ICONS = {
   deli: '🥡', tank: '🪟', tall: '🏠', deluxe: '🏛️', towel: '🧻', coco: '🥥',
-  mister: '💧', led: '💡', heat: '🔥', panel: '🪵', springtails: '🐜', crickets: '🦗', mealworms: '🪱',
+  mister: '💧', led: '💡', heat: '🔥', panel: '🪵', springtails: '🐜', crickets: '🦗', mealworms: '🪱', fruitflies: '🪰',
 };
 const thumbCache = {};
 function thumb(id) {
@@ -38,6 +38,7 @@ const UI = {
     document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => this.setTab(b.dataset.tab));
     document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { S.speed = +b.dataset.speed; this.renderTop(); });
     document.getElementById('btn-mist').onclick = actMist;
+    document.getElementById('btn-fruitfly').onclick = () => actFeed('fruitfly');
     document.getElementById('btn-cricket').onclick = () => actFeed('cricket');
     document.getElementById('btn-mealworm').onclick = () => actFeed('mealworm');
     document.getElementById('btn-clean').onclick = actClean;
@@ -90,8 +91,10 @@ const UI = {
     document.getElementById('care-actions').hidden = !care;
     document.getElementById('build-actions').hidden = care;
     if (care) {
-      document.getElementById('cnt-cricket').textContent = S.feeders.cricket;
-      document.getElementById('cnt-mealworm').textContent = S.feeders.mealworm;
+      for (const k of ['fruitfly', 'cricket', 'mealworm']) {
+        document.getElementById('cnt-' + k).textContent = S.feeders[k] || 0;
+        document.getElementById('btn-' + k).classList.toggle('dim', !preyOK(k));
+      }
       document.getElementById('btn-mist').classList.toggle('dim', !has('mister'));
     } else {
       const ready = S.enclosure && S.substrate;
@@ -140,7 +143,7 @@ const UI = {
           <details><summary>Care tip</summary><p class="tip">${esc(d.tip)}</p></details>
           <div class="row">${btn}</div></div></div>`;
     }).join('');
-    const hint = S.phase === 'build' ? `<p class="hint">You have <b>${S.money}¢</b>. Build a home based on best practices, and read the care tips! Some items are traps. 😉</p>` : '';
+    const hint = S.phase === 'build' ? `<p class="hint">You have <b>${S.money}¢</b>. Build a home based on best practices, and read the care tips!</p>` : '';
     return `<div class="chips">${tabs}</div>${hint}<div class="cards">${cards}</div>`;
   },
 
@@ -169,7 +172,7 @@ const UI = {
       <div class="card line"><span>${ICONS[id]} ${esc(ITEMS[id].name)}</span>
       ${id === 'mister' ? '<span class="owned">Ready</span>' : `<button data-toggle="${id}">${S.off[id] ? 'Install' : 'Remove'}</button>`}
       <button class="ghost" data-sell="${id}">Sell ${sellValue(id)}¢</button></div>`).join(''));
-    out.push(`<h3>Feeder insects</h3><div class="card line"><span>🦗 Crickets: <b>${S.feeders.cricket}</b></span><span>🪱 Mealworms: <b>${S.feeders.mealworm}</b></span></div>`);
+    out.push(`<h3>Feeder insects</h3><div class="card line"><span>🪰 Fruit flies: <b>${S.feeders.fruitfly || 0}</b></span><span>🦗 Crickets: <b>${S.feeders.cricket}</b></span><span>🪱 Mealworms: <b>${S.feeders.mealworm}</b></span></div>`);
     return out.join('') || '<p class="hint">Nothing here yet. Visit the shop!</p>';
   },
 
@@ -180,7 +183,7 @@ const UI = {
     const need = [];
     if (S.phase === 'build') {
       if (!has('mister')) need.push('a spray bottle for water');
-      if (!S.feeders.cricket && !S.feeders.mealworm) need.push('some feeder insects');
+      if (!S.feeders.fruitfly) need.push('some fruit flies (spiderlings need tiny prey)');
     }
     return `<div class="score"><div class="ring" style="--p:${h.score}"><span>${h.score}</span></div>
       <div><h3>Habitat score</h3><p>Satisfaction slowly moves toward this score, adjusted by how well fed, hydrated and calm he is.</p></div></div>
@@ -219,7 +222,7 @@ const UI = {
     const h = computeHabitat();
     const warn = [];
     if (!has('mister')) warn.push('no spray bottle (he drinks mist droplets)');
-    if (!S.feeders.cricket && !S.feeders.mealworm) warn.push('no food');
+    if (!S.feeders.fruitfly) warn.push('no fruit flies (spiderlings need tiny prey)');
     if (h.score < 50) warn.push(`a low habitat score (${h.score})`);
     if (warn.length) {
       this.modal(`<h2>Move in now?</h2><p>Heads up: you have ${warn.join(', ')}.</p><p>You can keep shopping, or move him in and improve things as you earn credits.</p>
